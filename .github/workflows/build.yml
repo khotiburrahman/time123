@@ -1,0 +1,44 @@
+name: Build time123 (arm64)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: 'stable'
+
+      - name: Build linux/arm64
+        env:
+          CGO_ENABLED: '0'
+          GOOS: linux
+          GOARCH: arm64
+        run: |
+          mkdir -p dist
+          go build -trimpath -ldflags="-s -w" -o dist/time123 .
+
+      - name: Compress with UPX
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq upx-ucl
+          upx --best --lzma dist/time123 || true
+          ls -lh dist/time123
+
+      - name: Upload binary ke Release (tanpa zip)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view latest >/dev/null 2>&1; then
+            gh release upload latest dist/time123 --clobber
+          else
+            gh release create latest dist/time123 --title "Latest Build" --notes "Binary arm64 OpenWrt"
+          fi
